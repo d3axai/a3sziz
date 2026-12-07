@@ -18,7 +18,10 @@ export function useAuth(options?: UseAuthOptions) {
   const utils = trpc.useUtils();
 
   const meQuery = trpc.auth.me.useQuery(undefined, {
-    retry: false,
+    // Neon returns to /admin with a one-time verifier. Give the auth client
+    // a couple of short attempts to exchange it before showing the gate.
+    retry: 2,
+    retryDelay: (attempt) => Math.min(250 * 2 ** attempt, 1000),
     refetchOnWindowFocus: false,
   });
 
