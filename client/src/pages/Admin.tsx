@@ -24,6 +24,13 @@ function StatCard({ label, value, icon: Icon, tone }: { label: string; value: nu
 
 export default function Admin() {
   const auth = useAuth();
+  const [loginError, setLoginError] = useState(false);
+  const [loginPending, setLoginPending] = useState(false);
+  async function login() {
+    setLoginError(false);
+    setLoginPending(true);
+    try { await startLogin(); } catch { setLoginError(true); } finally { setLoginPending(false); }
+  }
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [filter, setFilter] = useState<CodeFilter>("all");
@@ -75,7 +82,7 @@ export default function Admin() {
   }
 
   if (auth.loading) return <main className="admin-gate"><LoaderCircle className="spin-icon" size={28} /><p>جارٍ التحقق من صلاحية الإدارة...</p></main>;
-  if (!auth.user) return <main className="admin-gate"><div className="admin-gate-card"><div className="admin-gate-orb">6</div><span className="eyebrow">منطقة محمية</span><h1>لوحة الإدارة</h1><p>سجّل الدخول بحساب المدير المصرح له للوصول إلى الأكواد والاشتراكات.</p><button className="activate-button" onClick={() => startLogin()}><span>تسجيل الدخول الآمن</span><ArrowLeft size={18} aria-hidden="true" /></button><Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
+  if (!auth.user) return <main className="admin-gate"><div className="admin-gate-card"><div className="admin-gate-orb">6</div><span className="eyebrow">منطقة محمية</span><h1>لوحة الإدارة</h1><p>سجّل الدخول بحساب المدير المصرح له للوصول إلى الأكواد والاشتراكات.</p><button className="activate-button" disabled={loginPending} onClick={() => void login()}><span>{loginPending ? "جارٍ الاتصال بـ Google..." : "تسجيل الدخول الآمن عبر Google"}</span><ArrowLeft size={18} aria-hidden="true" /></button>{loginError && <p role="alert">تعذر تسجيل الدخول عبر Google. تحقق من إعدادات المصادقة ثم حاول مجددًا.</p>}<Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
   if (auth.user.role !== "admin") return <main className="admin-gate"><div className="admin-gate-card"><ShieldAlert size={32} className="gate-warning" /><h1>لا تملك صلاحية الإدارة</h1><p>تم تسجيل دخولك، لكن حسابك غير مضاف إلى دور المدير.</p><button className="subtle-button" onClick={() => void auth.logout()}>تسجيل الخروج</button><Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
 
   const rows = codes.data ?? [];
