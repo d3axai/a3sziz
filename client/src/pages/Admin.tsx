@@ -8,6 +8,7 @@ import {
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { ADMIN_EMAIL } from "@shared/const";
 
 const planLabels: Record<string, string> = { day: "يوم", week: "أسبوع", month: "شهر", lifetime: "دائم" };
 const statusLabels: Record<string, string> = { ready: "جاهز للتفعيل", active: "نشط", expired: "منتهي", suspended: "موقوف" };
@@ -34,10 +35,11 @@ export default function Admin() {
   const [plan, setPlan] = useState("week");
   const [maxDevices, setMaxDevices] = useState("1");
   const [note, setNote] = useState("");
-  const overview = trpc.admin.overview.useQuery(undefined, { enabled: auth.user?.role === "admin", retry: false });
+  const isAdminEmail = auth.user?.email?.trim().toLowerCase() === ADMIN_EMAIL;
+  const overview = trpc.admin.overview.useQuery(undefined, { enabled: isAdminEmail, retry: false });
   const codes = trpc.admin.codes.list.useQuery(
     { search: deferredSearch || undefined, status: filter },
-    { enabled: auth.user?.role === "admin", retry: false },
+    { enabled: isAdminEmail, retry: false },
   );
   const create = trpc.admin.codes.create.useMutation();
   const setSuspended = trpc.admin.codes.setSuspended.useMutation();
@@ -76,7 +78,7 @@ export default function Admin() {
 
   if (auth.loading) return <main className="admin-gate"><LoaderCircle className="spin-icon" size={28} /><p>جارٍ التحقق من صلاحية الإدارة...</p></main>;
   if (!auth.user) return <main className="admin-gate"><div className="admin-gate-card"><div className="admin-gate-orb">6</div><span className="eyebrow">منطقة محمية</span><h1>لوحة الإدارة</h1><p>سجّل الدخول بحساب المدير المصرح له للوصول إلى الأكواد والاشتراكات.</p><button className="activate-button" onClick={() => startLogin()}><span>تسجيل الدخول الآمن</span><ArrowLeft size={18} aria-hidden="true" /></button><Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
-  if (auth.user.role !== "admin") return <main className="admin-gate"><div className="admin-gate-card"><ShieldAlert size={32} className="gate-warning" /><h1>لا تملك صلاحية الإدارة</h1><p>تم تسجيل دخولك، لكن حسابك غير مضاف إلى دور المدير.</p><button className="subtle-button" onClick={() => void auth.logout()}>تسجيل الخروج</button><Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
+  if (auth.user.email?.trim().toLowerCase() !== ADMIN_EMAIL) return <main className="admin-gate"><div className="admin-gate-card"><ShieldAlert size={32} className="gate-warning" /><h1>لا تملك صلاحية الإدارة</h1><p>تم تسجيل دخولك، لكن هذا الحساب غير مصرح له بإدارة النظام.</p><button className="subtle-button" onClick={() => void auth.logout()}>تسجيل الخروج</button><Link className="back-link" href="/">العودة إلى التفعيل</Link></div></main>;
 
   const rows = codes.data ?? [];
   const errorMessage = overview.error || codes.error || create.error || setSuspended.error || resetDevices.error;

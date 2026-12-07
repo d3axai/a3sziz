@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { isAdminEmail } from "./_core/adminAccess";
 
 function createDb(uri: string) {
   const sql = neon(uri);
@@ -55,12 +56,19 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.lastSignedIn = user.lastSignedIn;
       updateSet.lastSignedIn = user.lastSignedIn;
     }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId || (ENV.ownerEmail && user.email?.toLowerCase() === ENV.ownerEmail)) {
-      values.role = "admin";
-      updateSet.role = "admin";
+    if (user.email !== undefined) {
+      values.role = isAdminEmail(user.email) ? "admin" : "user";
+      updateSet.role = values.role;
+    } else if (user.role === "user") {
+      // A caller may retain an ordinary user role, but can never grant admin
+      // without the allowlisted email above.
+      values.role = "user";
+      updateSet.role = "user";
+    } else if (user.openId === ENV.ownerOpenId) {
+      // Legacy owner IDs cannot grant admin access by themselves. The fixed
+      // email allowlist is enforced by adminProcedure on every request.
+      values.role = "user";
+      updateSet.role = "user";
     }
 
     if (!values.lastSignedIn) {

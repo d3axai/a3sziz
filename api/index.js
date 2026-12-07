@@ -30167,6 +30167,7 @@ var ONE_YEAR_MS = 1e3 * 60 * 60 * 24 * 365;
 var AXIOS_TIMEOUT_MS = 3e4;
 var UNAUTHED_ERR_MSG = "Please login (10001)";
 var NOT_ADMIN_ERR_MSG = "You do not have required permission (10002)";
+var ADMIN_EMAIL = "7drabd1@gmail.com";
 var OAUTH_STATE_COOKIE = "__Host-oauth_state";
 var decodeOAuthState = (state) => {
   let decoded;
@@ -42665,6 +42666,14 @@ var ENV = {
   }
 };
 
+// server/_core/adminAccess.ts
+function normalizeEmail(email3) {
+  return email3?.trim().toLowerCase() ?? "";
+}
+function isAdminEmail(email3) {
+  return normalizeEmail(email3) === ADMIN_EMAIL;
+}
+
 // server/db.ts
 function createDb(uri) {
   const sql2 = ys(uri);
@@ -42706,12 +42715,15 @@ async function upsertUser(user) {
       values.lastSignedIn = user.lastSignedIn;
       updateSet.lastSignedIn = user.lastSignedIn;
     }
-    if (user.role !== void 0) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId || ENV.ownerEmail && user.email?.toLowerCase() === ENV.ownerEmail) {
-      values.role = "admin";
-      updateSet.role = "admin";
+    if (user.email !== void 0) {
+      values.role = isAdminEmail(user.email) ? "admin" : "user";
+      updateSet.role = values.role;
+    } else if (user.role === "user") {
+      values.role = "user";
+      updateSet.role = "user";
+    } else if (user.openId === ENV.ownerOpenId) {
+      values.role = "user";
+      updateSet.role = "user";
     }
     if (!values.lastSignedIn) {
       values.lastSignedIn = /* @__PURE__ */ new Date();
@@ -71204,7 +71216,7 @@ var protectedProcedure = t.procedure.use(requireUser);
 var adminProcedure = t.procedure.use(
   t.middleware(async (opts) => {
     const { ctx, next } = opts;
-    if (!ctx.user || ctx.user.role !== "admin") {
+    if (!ctx.user || !isAdminEmail(ctx.user.email)) {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
     return next({
