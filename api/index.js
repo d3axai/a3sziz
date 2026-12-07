@@ -27,12 +27,12 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// api/index.ts
-var index_exports = {};
-__export(index_exports, {
+// api-entry.ts
+var api_entry_exports = {};
+__export(api_entry_exports, {
   default: () => handler
 });
-module.exports = __toCommonJS(index_exports);
+module.exports = __toCommonJS(api_entry_exports);
 
 // server/_core/app.ts
 var import_config = require("dotenv/config");
@@ -1131,7 +1131,7 @@ function createApp() {
   return app2;
 }
 
-// api/index.ts
+// api-entry.ts
 var app = createApp();
 function handler(req, res) {
   return app(req, res);
