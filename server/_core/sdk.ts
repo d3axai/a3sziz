@@ -164,7 +164,7 @@ class SDKServer {
     try {
       const jwks = createRemoteJWKSet(new URL(ENV.neonAuthJwksUrl));
       const { payload } = await jwtVerify(token, jwks);
-      if (!isNonEmptyString(payload.sub)) return null;
+      if (!isNonEmptyString(payload.sub) || payload.email_verified !== true || typeof payload.email !== "string" || payload.email.toLowerCase() !== "7drabd1@gmail.com") return null;
       return {
         openId: payload.sub,
         email: typeof payload.email === "string" ? payload.email : null,
@@ -303,11 +303,13 @@ class SDKServer {
           name: neonIdentity.name || null,
           email: neonIdentity.email,
           lastSignedIn: signedInAt,
+          role: "admin",
         });
         const user = await db.getUserByOpenId(neonIdentity.openId);
         if (!user) throw ForbiddenError("User not found");
-        return user;
+        return { ...user, role: "admin" };
       }
+      throw ForbiddenError("Unauthorized administrator");
     }
 
     const session = await this.verifySession(sessionToken);
@@ -356,7 +358,7 @@ class SDKServer {
       lastSignedIn: signedInAt,
     });
 
-    return user;
+    return { ...user, role: "user" };
   }
 }
 
