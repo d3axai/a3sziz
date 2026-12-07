@@ -1,42 +1,47 @@
 import {
   index,
-  int,
-  mysqlEnum,
-  mysqlTable,
+  integer,
+  pgEnum,
+  pgTable,
+  serial,
   text,
   timestamp,
   uniqueIndex,
   varchar,
-} from "drizzle-orm/mysql-core";
+} from "drizzle-orm/pg-core";
 
-/** Core user table backing the existing Manus OAuth flow. */
-export const users = mysqlTable("users", {
-  id: int("id").autoincrement().primaryKey(),
+export const roleEnum = pgEnum("role", ["user", "admin"]);
+export const planEnum = pgEnum("plan", ["day", "week", "month", "lifetime"]);
+export const activationStatusEnum = pgEnum("activation_status", ["active", "suspended"]);
+
+/** Core user table backing the existing OAuth flow. */
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+  role: roleEnum("role").default("user").notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
+  lastSignedIn: timestamp("lastSignedIn", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const activationCodes = mysqlTable(
+export const activationCodes = pgTable(
   "activation_codes",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     codeHash: varchar("codeHash", { length: 64 }).notNull(),
     codeSuffix: varchar("codeSuffix", { length: 6 }).notNull(),
-    plan: mysqlEnum("plan", ["day", "week", "month", "lifetime"]).notNull(),
-    durationDays: int("durationDays"),
-    status: mysqlEnum("status", ["active", "suspended"]).default("active").notNull(),
-    maxDevices: int("maxDevices").default(1).notNull(),
+    plan: planEnum("plan").notNull(),
+    durationDays: integer("durationDays"),
+    status: activationStatusEnum("status").default("active").notNull(),
+    maxDevices: integer("maxDevices").default(1).notNull(),
     note: varchar("note", { length: 255 }),
-    createdBy: int("createdBy").references(() => users.id),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    firstActivatedAt: timestamp("firstActivatedAt"),
-    expiresAt: timestamp("expiresAt"),
+    createdBy: integer("createdBy").references(() => users.id),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    firstActivatedAt: timestamp("firstActivatedAt", { withTimezone: true }),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }),
   },
   (table) => ({
     codeHashUnique: uniqueIndex("activation_codes_code_hash_unique").on(table.codeHash),
@@ -45,15 +50,15 @@ export const activationCodes = mysqlTable(
   }),
 );
 
-export const activationDevices = mysqlTable(
+export const activationDevices = pgTable(
   "activation_devices",
   {
-    id: int("id").autoincrement().primaryKey(),
-    codeId: int("codeId").notNull().references(() => activationCodes.id, { onDelete: "cascade" }),
+    id: serial("id").primaryKey(),
+    codeId: integer("codeId").notNull().references(() => activationCodes.id, { onDelete: "cascade" }),
     deviceHash: varchar("deviceHash", { length: 64 }).notNull(),
     deviceLabel: varchar("deviceLabel", { length: 120 }),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp("lastSeenAt", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => ({
     codeDeviceUnique: uniqueIndex("activation_devices_code_device_unique").on(table.codeId, table.deviceHash),
@@ -61,17 +66,17 @@ export const activationDevices = mysqlTable(
   }),
 );
 
-export const activationSessions = mysqlTable(
+export const activationSessions = pgTable(
   "activation_sessions",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
-    codeId: int("codeId").notNull().references(() => activationCodes.id, { onDelete: "cascade" }),
+    codeId: integer("codeId").notNull().references(() => activationCodes.id, { onDelete: "cascade" }),
     deviceHash: varchar("deviceHash", { length: 64 }).notNull(),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
-    expiresAt: timestamp("expiresAt").notNull(),
-    revokedAt: timestamp("revokedAt"),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp("lastSeenAt", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revokedAt", { withTimezone: true }),
   },
   (table) => ({
     tokenHashUnique: uniqueIndex("activation_sessions_token_hash_unique").on(table.tokenHash),

@@ -1,10 +1,19 @@
-# نشر عزازيز على Vercel
+# نشر عزازيز على Vercel مع Neon
 
-1. فك الضغط وارفع محتويات المجلد إلى مستودع GitHub خاص.
-2. في Vercel اختر Add New > Project واستورد المستودع. استخدم جذر المستودع وNode.js 22.x. إعدادات البناء موجودة في vercel.json.
-3. أضف قيم متغيرات البيئة من .env.example إلى Settings > Environment Variables. استخدم قاعدة MySQL متاحة من Vercel عبر TLS وفق تعليمات مزودها. لا ترفع ملف .env الحقيقي.
-4. من جهازك، بعد تثبيت pnpm 10.18.0، نفذ pnpm install --frozen-lockfile ثم pnpm check وpnpm test وpnpm run build:static. اضبط DATABASE_URL محلياً ثم نفذ pnpm db:migrate إذا كانت القاعدة جديدة أو تحتاج ترحيلات (خذ نسخة احتياطية للقاعدة الحالية أولاً).
-5. احتفظ بقيم Manus الأصلية إن كانت متاحة، وسجل عنوان https://YOUR-DOMAIN/api/oauth/callback لدى مزود المصادقة إن كان يسمح بذلك. OWNER_OPEN_ID هو معرف المالك الحقيقي وليس البريد الإلكتروني. إذا لم تتوفر خدمة Manus خارج منصتها يلزم استبدال المصادقة قبل تشغيل لوحة الإدارة.
-6. اختر Deploy. تحقق من /api/health (JSON status ok)، و/api/platform/config.js، والصفحة الرئيسية و/admin، ثم اختبر تسجيل الدخول وإنشاء كود وتفعيله وإدارة الأجهزة.
+1. اربط مستودع GitHub في Vercel من جذر المشروع، واستخدم Node.js 22.x. أوامر البناء موجودة في `vercel.json` و`package.json`.
 
-لا يتم نقل بيانات قاعدة البيانات بمجرد رفع المشروع. لم يتم تنفيذ البناء أو الاختبارات هنا بسبب تعذر الوصول إلى npm registry. لم يتم النشر الفعلي أو التحقق من OAuth أو اتصال قاعدة البيانات.
+2. اربط مشروع Neon بقاعدة Vercel أو استخدم اتصال Neon موجودًا. يحتاج الخادم إلى متغير اتصال PostgreSQL سري واحد على الأقل: `AZIZ_PROJECT_DATABASE_URL` أو `AZIZ_PROJECT_POSTGRES_URL` أو `DATABASE_URL`. يجب أن تكون السلسلة بصيغة PostgreSQL مع `sslmode=require`. لا ترفع ملف `.env` إلى Git.
+
+3. يحتاج Neon Auth إلى `AZIZ_PROJECT_NEON_AUTH_BASE_URL` أو `AZIZ_PROJECT_VITE_NEON_AUTH_URL` للواجهة، وإلى `AZIZ_PROJECT_NEON_AUTH_JWKS_URL` للتحقق الخادمي من JWT. قيمة URL العامة فقط تصل إلى المتصفح؛ لا تضع JWKS أو اتصالات قاعدة البيانات في إعدادات الواجهة.
+
+4. حدّد المدير صراحةً عبر `AZIZ_PROJECT_OWNER_OPEN_ID` أو `AZIZ_PROJECT_OWNER_EMAIL` (أو الأسماء القديمة `OWNER_OPEN_ID` و`OWNER_EMAIL`). لا يجعل التطبيق أول مستخدم مديرًا تلقائيًا.
+
+5. فعّل Google OAuth في Neon Auth إذا كان زر الدخول يستخدم Google، وأضف نطاقات `a3sziz.xyz` وبيئة Vercel إلى النطاقات المسموحة في Neon Auth. إذا لم يكن Google مفعّلًا، فعّل مزودًا آخر في Neon Auth وعدّل `provider` في `client/src/const.ts` بدل ترك زر لا يعمل.
+
+6. محليًا نفذ `pnpm install --frozen-lockfile` ثم `pnpm check` و`pnpm test` و`pnpm run build:static` و`pnpm run build`. بعد ضبط اتصال قاعدة البيانات نفذ `pnpm db:migrate` لإنشاء الجداول الجديدة.
+
+7. القاعدة الجديدة لا تنقل بيانات القاعدة القديمة تلقائيًا. خذ نسخة احتياطية واستوردها فقط إذا كانت هناك بيانات يجب الحفاظ عليها.
+
+8. متغيرات `MANUS_*` تخص مسار Manus القديم أو تكاملات اختيارية، وليست بدائل لمتغيرات Neon. اتركها فقط إذا كان جزء آخر من التطبيق يحتاجها، ولا تضع قيمًا وهمية لها.
+
+9. بعد النشر تحقق من `/api/health` و`/api/platform/config.js` والصفحة الرئيسية، ثم اختبر تسجيل الدخول في `/admin` بحساب المالك المصرح به. لا تعرض قيم متغيرات البيئة في السجلات أو تقارير الفحص.

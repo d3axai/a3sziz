@@ -1,5 +1,6 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { getNeonAuthClient } from "@/_core/neonAuth";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
 
@@ -39,6 +40,8 @@ export function useAuth(options?: UseAuthOptions) {
       }
       throw error;
     } finally {
+      const neonAuth = getNeonAuthClient();
+      if (neonAuth) await neonAuth.signOut().catch(() => undefined);
       // Clear the Preview auto-login token mirrored into sessionStorage, so
       // header-based sessions (Safari ITP / WebView) are logged out too. The
       // backend cookie is cleared by the logout mutation.

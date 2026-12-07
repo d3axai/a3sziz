@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
+import { getNeonAuthClient } from "./_core/neonAuth";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -42,7 +43,12 @@ const trpcClient = trpc.createClient({
     httpBatchLink({
       url: "/api/trpc",
       transformer: superjson,
-      headers() {
+      async headers() {
+        const neonAuth = getNeonAuthClient();
+        if (neonAuth) {
+          const token = await neonAuth.getJWTToken(false);
+          if (token) return { Authorization: `Bearer ${token}` };
+        }
         // Preview auto-login fallback: when the browser blocks iframe cookies
         // (Safari ITP / private browsing / WebView), the runtime mirrors the
         // session into sessionStorage so we can forward it as a Bearer token.

@@ -3,7 +3,7 @@ import { ForbiddenError } from "@shared/_core/errors";
 import axios, { type AxiosInstance } from "axios";
 import { parse as parseCookieHeader } from "cookie";
 import type { Request } from "express";
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, createRemoteJWKSet, jwtVerify } from "jose";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
@@ -159,6 +159,23 @@ class SDKServer {
     return new TextEncoder().encode(secret);
   }
 
+  private async verifyNeonAuthToken(token: string) {
+    if (!ENV.neonAuthJwksUrl) return null;
+    try {
+      const jwks = createRemoteJWKSet(new URL(ENV.neonAuthJwksUrl));
+      const { payload } = await jwtVerify(token, jwks);
+      if (!isNonEmptyString(payload.sub)) return null;
+      return {
+        openId: payload.sub,
+        email: typeof payload.email === "string" ? payload.email : null,
+        name: typeof payload.name === "string" ? payload.name : "",
+      };
+    } catch (error) {
+      console.warn("[Auth] Neon Auth JWT verification failed", String(error));
+      return null;
+    }
+  }
+
   /**
    * Create a session token for a Manus user openId
    * @example
@@ -274,6 +291,22 @@ class SDKServer {
       const authHeader = req.headers.authorization;
       if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
         sessionToken = authHeader.slice(7);
+      }
+    }
+
+    if (req.headers.authorization?.startsWith("Bearer ")) {
+      const neonIdentity = await this.verifyNeonAuthToken(req.headers.authorization.slice(7));
+      if (neonIdentity) {
+        const signedInAt = new Date();
+        await db.upsertUser({
+          openId: neonIdentity.openId,
+          name: neonIdentity.name || null,
+          email: neonIdentity.email,
+          lastSignedIn: signedInAt,
+        });
+        const user = await db.getUserByOpenId(neonIdentity.openId);
+        if (!user) throw ForbiddenError("User not found");
+        return user;
       }
     }
 
